@@ -12,7 +12,7 @@
  */
 window.HC_CONFIG = {
   SUPABASE_URL: 'https://ssxtyupjkykguqkxnhpv.supabase.co',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_ANON_KEY: 'sb_publishable_gqWXxLqMK9bMLYqsanJ53w_7hw1mIB-',
 
   ANIO: 2026,                         // Periodo de análisis del estudio (protocolo, apartado 3)
   OBJETIVO_POR_CENTRO: 100,          // Objetivo del estudio, solo de referencia: NO es un límite
