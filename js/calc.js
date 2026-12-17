@@ -51,7 +51,11 @@
    * (el Excel deja la fila en blanco en ese caso).
    */
   function calcular(p, F) {
-    if (!hceCompleta(p)) return null;
+    return hceCompleta(p) ? calcularParcial(p, F) : null;
+  }
+
+  /** Mismo cálculo sin exigir datos completos (los que faltan cuentan como 0). Solo para mostrar subtotales provisionales. */
+  function calcularParcial(p, F) {
     var A = F.actividad;
     var dxAnio = si(p.diagnosticado_anio);
 
@@ -222,7 +226,7 @@
   var api = {
     TRANSPORTES: TRANSPORTES, CAMPOS_HCE: CAMPOS_HCE, CAMPOS_CARACT: CAMPOS_CARACT, FENOTIPOS: FENOTIPOS,
     criteriosAltoRiesgo: criteriosAltoRiesgo, riesgoSugerido: riesgoSugerido, esAgudizador: esAgudizador, BLOQUES: BLOQUES, NOMBRE_BLOQUE: NOMBRE_BLOQUE,
-    calcular: calcular, revisar: revisar, viaje: viaje, hceCompleta: hceCompleta,
+    calcular: calcular, calcularParcial: calcularParcial, revisar: revisar, viaje: viaje, hceCompleta: hceCompleta,
     factoresDesdeFilas: factoresDesdeFilas, estadisticos: estadisticos, vacio: vacio, num: num, si: si
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

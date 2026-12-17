@@ -73,8 +73,10 @@
     $app.innerHTML =
       (db.demo ? avisoDemo() : '') +
       '<div class="login"><div class="tarjeta">' +
+      '<div class="login-logos">' + LOGO_SERGAS + LOGO_ADDITUM + '</div>' +
+      '<div class="login-titulo"><span class="etiqueta">Estudio · año ' + ANIO + '</span>' +
       '<h2>Huella de carbono en EPOC</h2>' +
-      '<p class="nota">Estudio en los centros de salud de Sárdoma y Chapela · Área Sanitaria de Vigo · año ' + ANIO + '</p>' +
+      '<p class="nota">Centros de salud de Sárdoma y Chapela · Servicio de Neumología · Área Sanitaria de Vigo</p></div>' +
       '<form id="f-login" autocomplete="on">' +
       '<label for="l-email">Correo electrónico</label><input id="l-email" type="email" autocomplete="username" required>' +
       '<label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="current-password" ' + (db.demo ? '' : 'required') + '>' +
@@ -85,7 +87,7 @@
       '<p class="nota" style="margin-top:16px">' + (db.demo
         ? 'Modo demostración: escriba cualquier correo. Entrará como enfermería de Neumología, con acceso a ambos centros. Si el correo contiene «sardoma» o «chapela», verá solo ese centro; si contiene «admin», entrará como administrador.'
         : '¿Ha olvidado la contraseña o no tiene usuario? Contacte con ' + esc(CFG.CONTACTO_SOPORTE) + '.') + '</p>' +
-      '</div></div>';
+      '</div>' + pie() + '</div>';
     document.getElementById('f-login').addEventListener('submit', async function (ev) {
       ev.preventDefault();
       var btn = ev.target.querySelector('button');
@@ -99,6 +101,16 @@
       }
     });
     document.getElementById('l-email').focus();
+  }
+
+  var LOGO_SERGAS = '<img class="logo-sergas" src="img/logo-sergas.png" alt="Servizo Galego de Saúde">';
+  var LOGO_ADDITUM = '<img class="logo-additum" src="img/logo-additum.png" alt="Additum">';
+  function pie() {
+    return '<footer class="pie">Estudio de huella de carbono en EPOC · Área Sanitaria de Vigo · Servizo Galego de Saúde' +
+      '<span>Desarrollo y soporte: Additum · ' + esc(CFG.CONTACTO_SOPORTE) + '</span></footer>';
+  }
+  function iniciales(s) {
+    return String(s || '?').replace(/^(Dr|Dra)\.\s*/i, '').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0].toUpperCase(); }).join('');
   }
 
   function avisoDemo() {
@@ -139,16 +151,19 @@
   function pintarMarco() {
     var p = estado.perfil;
     $app.innerHTML =
-      '<header class="barra"><div><h1>Huella de carbono en EPOC · ' + ANIO + '</h1>' +
-      '<div class="sub">' + esc(nombreCentro(p.centro)) + '</div></div><div class="espacio"></div>' +
-      '<span class="usuario">' + esc(p.nombre || p.email) + '</span>' +
+      '<header class="barra">' + LOGO_SERGAS + '<span class="separador"></span>' +
+      '<div class="titulo"><h1>Huella de carbono en EPOC · ' + ANIO + '</h1>' +
+      '<div class="subtitulo">' + esc(nombreCentro(p.centro)) + ' · Área Sanitaria de Vigo</div></div><div class="espacio"></div>' +
+      LOGO_ADDITUM +
+      '<div class="usuario"><span class="avatar">' + esc(iniciales(p.nombre || p.email)) + '</span><div><div class="nombre">' + esc(p.nombre || p.email) + '</div>' +
+      '<div class="rol">' + esc({ admin: 'Administración', investigador: 'Investigación', enfermeria: 'Enfermería' }[p.rol] || p.rol) + ' · ' + esc(p.centro === 'TODOS' ? 'ambos centros' : p.centro) + '</div></div></div>' +
       '<button id="btn-salir" type="button">Salir</button></header>' +
       (db.demo ? avisoDemo() : '') +
       '<nav class="pestanas">' +
       ['pacientes:Pacientes', 'resumen:Resumen del estudio', 'ayuda:Ayuda y factores'].map(function (s) {
         var k = s.split(':');
         return '<button type="button" data-vista="' + k[0] + '">' + k[1] + '</button>';
-      }).join('') + '</nav><main id="vista"></main>';
+      }).join('') + '</nav><main id="vista"></main>' + pie();
 
     document.getElementById('btn-salir').onclick = async function () {
       if (estado.sucio && !confirm('Hay cambios sin guardar en ' + estado.actual.id_paciente + '. ¿Salir igualmente?')) return;
@@ -351,6 +366,7 @@
     estado.original = p;
     estado.actual = JSON.parse(JSON.stringify(p));
     estado.sucio = false;
+    estado.fase = 'general';
     var b = sessionStorage.getItem(CLAVE_BORRADOR + id);
     if (b) {
       var borrador = JSON.parse(b);
@@ -379,55 +395,145 @@
     { k: 'dias_ingreso', t: 'int', l: 'Días totales de ingreso' }
   ];
 
+  // Fases de la ficha (como la calculadora original). «r» = componente de la huella que calcula la fase.
+  var FASES = [
+    { k: 'general', n: 'Información general', d: 'Control de la llamada, datos del paciente y caracterización clínica. Nada de esta fase suma a la huella.' },
+    { k: 'dx', n: 'Diagnóstico', r: 'hc_dx', d: 'Solo suma si el diagnóstico de EPOC fue en ' + ANIO + ': consulta, espirometrías y desplazamientos.' },
+    { k: 'trat', n: 'Tratamiento', r: 'hc_trat', d: 'Envases de inhaladores dispensados en ' + ANIO + ', clasificados por dispositivo.' },
+    { k: 'seg', n: 'Seguimiento', r: 'hc_seg', d: 'Consultas de AP y Neumología, espirometrías de control, analítica y desplazamientos.' },
+    { k: 'hosp', n: 'Ingresos', r: 'hc_hosp', d: 'Ingresos hospitalarios por EPOC (agudizaciones graves) en ' + ANIO + '.' },
+    { k: 'res', n: 'Resultados', d: 'Huella de carbono del paciente en ' + ANIO + ', por fase.' }
+  ];
+
+  function defHCE(k) { return CAMPOS_HCE.find(function (c) { return c.k === k; }); }
+  function campoHCE(k) {
+    var c = defHCE(k);
+    return c.t === 'sino' ? campoSiNo(c.k, c.l, c.a) : campoNum(c.k, c.l, 'int', c);
+  }
+  function fuente(tipo) {
+    return '<span class="fuente ' + tipo + '">' + { hce: 'Historia clínica · IANUS', enc: 'Encuesta telefónica', ctl: 'Gestión de la llamada' }[tipo] + '</span>';
+  }
+  function sub(tipo, titulo, cuerpo, explica) {
+    return '<div class="sub ' + tipo + '"><div class="sub-cab">' + fuente(tipo) + '<h4>' + titulo + '</h4></div>' +
+      (explica ? '<p class="explica">' + explica + '</p>' : '') + cuerpo + '</div>';
+  }
+
+  /** Campos que hay que rellenar en cada fase (según lo que proceda para este paciente). */
+  function camposFase(k, p) {
+    function viajeK(b) {
+      var l = [b + '_transp', b + '_km', b + '_n_acomp'];
+      for (var i = 1; i <= Math.min(3, HC.num(p[b + '_n_acomp'])); i++) l.push(b + '_ac' + i + '_transp', b + '_ac' + i + '_km');
+      return l;
+    }
+    switch (k) {
+      case 'general': return ['edad', 'edad_diagnostico', 'diagnosticado_anio', 'n_exac_moderadas', 'charlson', 'mmrc', 'fev1_postbd', 'riesgo_gesepoc']
+        .concat(p.riesgo_gesepoc === 'Alto' ? ['fenotipo_gesepoc'] : []);
+      case 'dx': return ['espiro_diag'].concat(HC.si(p.diagnosticado_anio) ? ['dx_espiro_repetida', 'dx_visitas_solo_espiro'].concat(viajeK('dx')) : []);
+      case 'trat': return ['n_pmdi', 'n_dpi', 'n_smi'];
+      case 'seg': return ['n_cons_ap', 'n_cons_neumo', 'n_espiro_control', 'hemograma'].concat(viajeK('ap'), HC.num(p.n_cons_neumo) > 0 ? viajeK('neumo') : []);
+      case 'hosp': return ['n_ingresos', 'dias_ingreso'];
+    }
+    return [];
+  }
+
+  function pintarFases() {
+    var nav = document.getElementById('fases');
+    if (!nav) return;
+    var p = limpiar(estado.actual), r = HC.calcularParcial(p, estado.F), completo = !!resultado(p);
+    nav.innerHTML = FASES.map(function (f, i) {
+      var campos = camposFase(f.k, p);
+      var hechos = campos.filter(function (c) { return !HC.vacio(p[c]); }).length;
+      var est = f.k === 'res' ? (completo ? 'completa' : '') : hechos === campos.length ? 'completa' : hechos ? 'parcial' : '';
+      var detalle = f.k === 'res' ? (completo ? fmt(r.hc_total) + ' kg' : 'Provisional')
+        : hechos + '/' + campos.length + (f.r ? ' · ' + fmt(r[f.r]) + ' kg' : '');
+      return '<button type="button" class="paso ' + est + (estado.fase === f.k ? ' activa' : '') + '" data-fase="' + f.k + '">' +
+        '<span class="n">' + (est === 'completa' ? '✓' : i + 1) + '</span>' +
+        '<span class="txt"><span class="t">' + f.n + '</span><span class="s">' + detalle + '</span></span></button>';
+    }).join('');
+  }
+
+  function irFase(k) {
+    estado.fase = k;
+    document.querySelectorAll('section.fase').forEach(function (s) { s.classList.toggle('activa', s.getAttribute('data-panel') === k); });
+    pintarFases();
+    var cab = document.querySelector('.cabecera-ficha');
+    if (cab && cab.getBoundingClientRect().top < 0) cab.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function seccionFase(k, cuerpo) {
+    var i = FASES.findIndex(function (f) { return f.k === k; }), f = FASES[i];
+    var ant = FASES[i - 1], sig = FASES[i + 1];
+    return '<section class="fase' + (estado.fase === k ? ' activa' : '') + '" data-panel="' + k + '">' +
+      '<header class="fase-cab"><span class="fase-num">Fase ' + (i + 1) + ' de ' + FASES.length + '</span>' +
+      '<h3>' + f.n + '</h3><p>' + f.d + '</p></header>' + cuerpo +
+      '<div class="nav-fase">' +
+      (ant ? '<button type="button" class="btn sec" data-ir="' + ant.k + '">← ' + ant.n + '</button>' : '<span></span>') +
+      (sig ? '<button type="button" class="btn" data-ir="' + sig.k + '">' + sig.n + ' →</button>' : '') +
+      '</div></section>';
+  }
+
   function pintarFicha() {
     var p = estado.actual;
     var v = document.getElementById('vista');
     v.innerHTML =
-      '<div class="cabecera-ficha"><button class="btn sec peq" id="btn-volver" type="button">← Volver al listado</button>' +
-      '<h2>' + esc(p.id_paciente) + '</h2><span class="nota">' + esc(nombreCentro(p.centro)) + '</span></div>' +
+      '<div class="cabecera-ficha"><button class="btn sec peq" id="btn-volver" type="button">← Listado</button>' +
+      '<div class="id-paciente"><h2>' + esc(p.id_paciente) + '</h2><span class="nota">' + esc(p.centro) + ' · ' + esc(nombreCentro(p.centro)) + '</span></div>' +
+      '<span id="chip-estado"></span></div>' +
+      '<nav class="fases" id="fases" aria-label="Fases de la ficha"></nav>' +
       '<div class="ficha"><form id="formulario" autocomplete="off" novalidate>' +
 
-      // ---- Control
-      '<section class="bloque ctl"><h3>Control de la llamada</h3>' +
-      '<p class="explica">Solo pacientes con consentimiento informado firmado. Máximo 3 intentos de llamada en días y franjas distintos.</p>' +
-      '<div class="rejilla">' +
-      campoSelect('estado', 'Estado', ['Pendiente', 'Completada', 'No localizable', 'Retirado'], false) +
-      campoNum('n_intentos', 'Nº intentos de llamada', 'int', { min: 0, max: 10 }) +
-      '<div class="campo"><label for="c-fecha_ultimo_intento">Fecha del último intento</label>' +
-      '<input id="c-fecha_ultimo_intento" type="date" data-campo="fecha_ultimo_intento" data-tipo="fecha" value="' + esc(p.fecha_ultimo_intento || '') + '"></div>' +
-      '<div class="campo"><label>&nbsp;</label><button class="btn sec" type="button" id="btn-intento">+ Registrar intento hoy</button></div>' +
-      '</div>' +
-      '<div class="campo" style="margin-top:10px"><label for="c-observaciones">Observaciones (sin nombre, NHC, DNI, teléfono ni dirección)</label>' +
-      '<textarea id="c-observaciones" rows="2" maxlength="1000" data-campo="observaciones" data-tipo="texto">' + esc(p.observaciones || '') + '</textarea></div>' +
-      '</section>' +
+      seccionFase('general',
+        sub('ctl', 'Control de la llamada',
+          '<div class="rejilla">' +
+          campoSelect('estado', 'Estado', ['Pendiente', 'Completada', 'No localizable', 'Retirado'], false) +
+          campoNum('n_intentos', 'Nº intentos de llamada', 'int', { min: 0, max: 10 }) +
+          '<div class="campo"><label for="c-fecha_ultimo_intento">Fecha del último intento</label>' +
+          '<input id="c-fecha_ultimo_intento" type="date" data-campo="fecha_ultimo_intento" data-tipo="fecha" value="' + esc(p.fecha_ultimo_intento || '') + '"></div>' +
+          '<div class="campo"><label>&nbsp;</label><button class="btn sec" type="button" id="btn-intento">+ Registrar intento hoy</button></div>' +
+          '</div>' +
+          '<div class="campo" style="margin-top:12px"><label for="c-observaciones">Observaciones (sin nombre, NHC, DNI, teléfono ni dirección)</label>' +
+          '<textarea id="c-observaciones" rows="2" maxlength="1000" data-campo="observaciones" data-tipo="texto">' + esc(p.observaciones || '') + '</textarea></div>',
+          'Solo pacientes con consentimiento informado firmado. Máximo 3 intentos de llamada en días y franjas distintos.') +
+        sub('hce', 'Datos del paciente',
+          '<div class="rejilla">' + ['edad', 'edad_diagnostico', 'diagnosticado_anio'].map(campoHCE).join('') + '</div>',
+          'Rellenar <strong>antes de llamar</strong>. Si un dato no consta, déjelo en blanco; ponga 0 solo si la actividad no se produjo.') +
+        sub('hce', 'Caracterización clínica (GesEPOC)',
+          '<div class="rejilla">' +
+          campoHCE('n_exac_moderadas') +
+          campoNum('charlson', 'Índice de comorbilidad de Charlson', 'int', { min: 0, max: 37, a: 'Puntuación total. La EPOC ya suma 1 punto' }) +
+          campoSelect('mmrc', 'Disnea (escala mMRC)', ['0', '1', '2', '3', '4'], true) +
+          campoNum('fev1_postbd', 'FEV₁ post-BD (% del teórico)', 'dec', { min: 0, max: 150, a: 'Espirometría más reciente' }) +
+          '<div id="w-riesgo-fenotipo" style="display:contents"></div>' +
+          '</div><div id="sugerencia-riesgo" class="sugerencia"></div>',
+          'Último valor registrado en la historia clínica. No interviene en la huella: sirve para describir a los pacientes y comparar subgrupos.') +
+        sub('enc', 'Inicio de la llamada',
+          '<div class="guion">«Buenos días. Le llamo del Servicio de Neumología del Hospital Álvaro Cunqueiro, en colaboración con su centro de salud de ' +
+          esc(nombreCentro(p.centro).replace('CS ', '')) + ' y de parte del Dr./Dra. [nombre]. Usted aceptó participar en un estudio sobre la EPOC. Son unas pocas preguntas sobre cómo se desplaza a las consultas. ¿Le viene bien ahora?»</div>' +
+          '<p class="explica">Kilómetros siempre de <strong>ida y vuelta</strong>. Si el paciente no conoce la distancia, pregunte el lugar de origen y calcúlela después con un mapa (no registre el lugar). ' +
+          'Acompañantes: solo los que viajan <strong>por su cuenta</strong>; quien va en el mismo coche no se anota.</p>')) +
 
-      // ---- HCE
-      '<section class="bloque hce"><h3>1 · Historia clínica (IANUS) · año ' + ANIO + '</h3>' +
-      '<p class="explica">Rellenar <strong>antes de llamar</strong>. Si un dato no consta, dejarlo en blanco; poner 0 solo si la actividad no se produjo.</p>' +
-      '<div class="rejilla">' + CAMPOS_HCE.map(function (c) {
-        return c.t === 'sino' ? campoSiNo(c.k, c.l, c.a) : campoNum(c.k, c.l, 'int', c);
-      }).join('') + '</div>' +
-      '<h4 style="margin-top:18px">Caracterización clínica (GesEPOC)</h4>' +
-      '<p class="explica">Último valor registrado en la historia clínica. No interviene en el cálculo de la huella; se usa para describir a los pacientes y comparar subgrupos.</p>' +
-      '<div class="rejilla">' +
-      campoNum('charlson', 'Índice de comorbilidad de Charlson', 'int', { min: 0, max: 37, a: 'Puntuación total. La EPOC ya suma 1 punto' }) +
-      campoSelect('mmrc', 'Disnea (escala mMRC)', ['0', '1', '2', '3', '4'], true) +
-      campoNum('fev1_postbd', 'FEV₁ post-BD (% del teórico)', 'dec', { min: 0, max: 150, a: 'Espirometría más reciente' }) +
-      '<div id="w-riesgo-fenotipo" style="display:contents"></div>' +
-      '</div><div id="sugerencia-riesgo" class="ayuda" style="margin-top:6px"></div></section>' +
+      seccionFase('dx',
+        sub('hce', 'Pruebas diagnósticas', '<div class="rejilla">' + campoHCE('espiro_diag') + '</div>') +
+        sub('enc', 'Desplazamientos al diagnóstico', '<div id="bloque-dx"></div>')) +
 
-      // ---- Encuesta
-      '<section class="bloque enc"><h3>2 · Encuesta telefónica</h3>' +
-      '<div class="guion">«Buenos días. Le llamo del Servicio de Neumología del Hospital Álvaro Cunqueiro, en colaboración con su centro de salud de ' +
-      esc(nombreCentro(p.centro).replace('CS ', '')) + ' y de parte del Dr./Dra. [nombre]. Usted aceptó participar en un estudio sobre la EPOC. Son unas pocas preguntas sobre cómo se desplaza a las consultas. ¿Le viene bien ahora?»</div>' +
-      '<p class="explica">Kilómetros siempre de <strong>ida y vuelta</strong>. Si el paciente no conoce la distancia, pregunte el lugar de origen y calcúlela después con un mapa (no registre el lugar). ' +
-      'Acompañantes: solo los que viajan <strong>por su cuenta</strong>; quien va en el mismo coche no se anota.</p>' +
-      '<div id="bloque-dx"></div><div id="bloque-ap"></div><div id="bloque-neumo"></div>' +
-      '<div class="guion">«Eso es todo. Muchas gracias por su colaboración.»</div>' +
-      '</section>' +
+      seccionFase('trat',
+        sub('hce', 'Inhaladores dispensados', '<div class="rejilla">' + ['n_pmdi', 'n_dpi', 'n_smi'].map(campoHCE).join('') + '</div>',
+          'Envases dispensados en farmacia durante ' + ANIO + ', por tipo de dispositivo y con independencia del principio activo. ' +
+          'Los pMDI concentran la mayor parte de la huella por su gas propelente.')) +
+
+      seccionFase('seg',
+        sub('hce', 'Actividad asistencial', '<div class="rejilla">' + ['n_cons_ap', 'n_cons_neumo', 'n_espiro_control', 'hemograma'].map(campoHCE).join('') + '</div>',
+          'Consultas de médico y enfermería relacionadas con la EPOC.') +
+        sub('enc', 'Desplazamientos a las consultas', '<div id="bloque-ap"></div><div id="bloque-neumo"></div>' +
+          '<div class="guion">«Eso es todo. Muchas gracias por su colaboración.»</div>')) +
+
+      seccionFase('hosp',
+        sub('hce', 'Hospitalización', '<div class="rejilla">' + ['n_ingresos', 'dias_ingreso'].map(campoHCE).join('') + '</div>',
+          'Las agudizaciones moderadas (sin ingreso) se registran en «Información general» y no suman aquí.')) +
+
+      seccionFase('res', '<div id="res-contenido"></div>') +
       '</form>' +
 
-      // ---- Panel lateral
       '<aside class="lateral"><div class="tarjeta resultado" id="panel-resultado"></div></aside></div>';
 
     document.getElementById('btn-volver').onclick = function () { irA('pacientes'); };
@@ -441,13 +547,74 @@
         toast('Tercer intento registrado. Si no contesta, marque el estado «No localizable».', '', 6000);
       }
     };
+    document.getElementById('fases').onclick = function (e) {
+      var b = e.target.closest('button[data-fase]');
+      if (b) irFase(b.getAttribute('data-fase'));
+    };
     var form = document.getElementById('formulario');
     form.addEventListener('input', alEditar);
     form.addEventListener('change', alEditar);
     form.addEventListener('click', alPulsarSiNo);
+    form.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-ir]');
+      if (b) irFase(b.getAttribute('data-ir'));
+    });
 
     pintarBloquesEncuesta();
     pintarResultado();
+  }
+
+  /** Pestaña «Resultados»: gráfico de barras por fase y tabla de detalle (como la calculadora original). */
+  function pintarResultadosFase(p) {
+    var cont = document.getElementById('res-contenido');
+    if (!cont) return;
+    var completo = !!resultado(p), r = HC.calcularParcial(p, estado.F);
+    var dxAnio = HC.si(p.diagnosticado_anio);
+    var desp = {
+      hc_dx: dxAnio ? r.viaje_dx * (1 + HC.num(p.dx_visitas_solo_espiro)) : 0,
+      hc_trat: 0,
+      hc_seg: HC.num(p.n_cons_ap) * r.viaje_ap + HC.num(p.n_cons_neumo) * r.viaje_neumo,
+      hc_hosp: 0
+    };
+    var filas = FASES.filter(function (f) { return f.r; });
+    var max = Math.max.apply(null, filas.map(function (f) { return r[f.r]; }).concat([0]));
+    var faltan = camposHCEFaltan(p);
+    var agud = HC.esAgudizador(p);
+
+    cont.innerHTML =
+      (completo ? '' : '<div class="provisional"><strong>Resultado provisional.</strong> Faltan datos de historia clínica: ' + esc(faltan.join(', ')) +
+        '. Los datos que faltan cuentan como 0.</div>') +
+      '<div class="res-cabecera"><div class="res-total"><div class="v">' + fmt(r.hc_total) + '</div><div class="u">kg CO₂-eq en ' + ANIO + '</div></div>' +
+      '<div class="res-desplaz"><div class="v">' + fmt(r.hc_desplaz) + '</div><div class="u">kg por desplazamientos<br>(' +
+      (r.hc_total > 0 ? Math.round(100 * r.hc_desplaz / r.hc_total) : 0) + ' % del total)</div></div></div>' +
+      '<div class="sub"><div class="sub-cab"><h4>Huella por fase</h4></div>' +
+      '<div class="grafico" role="img" aria-label="Huella por fase en kg CO₂-eq">' + filas.map(function (f) {
+        var val = r[f.r], pct = r.hc_total > 0 ? Math.round(100 * val / r.hc_total) : 0;
+        var tip = f.n + ': ' + fmt(val, 2) + ' kg CO₂-eq (' + pct + ' %)' + (desp[f.r] ? ', de ellos ' + fmt(desp[f.r], 2) + ' kg por desplazamientos' : '');
+        return '<div class="g-fila" title="' + esc(tip) + '"><span class="g-et">' + f.n + '</span>' +
+          '<span class="g-pista"><span class="g-barra" style="width:' + (max > 0 ? (100 * val / max).toFixed(1) : 0) + '%"></span></span>' +
+          '<span class="g-val">' + fmt(val) + ' kg <span class="nota">' + pct + ' %</span></span></div>';
+      }).join('') + '</div></div>' +
+      '<div class="sub"><div class="sub-cab"><h4>Detalle</h4></div><table class="datos detalle"><thead><tr><th>Fase</th>' +
+      '<th class="num">Actividad asistencial</th><th class="num">Desplazamientos</th><th class="num">Total (kg)</th></tr></thead><tbody>' +
+      filas.map(function (f) {
+        return '<tr><td>' + f.n + '</td><td class="num">' + fmt(r[f.r] - desp[f.r], 2) + '</td><td class="num">' + fmt(desp[f.r], 2) + '</td><td class="num"><strong>' + fmt(r[f.r], 2) + '</strong></td></tr>';
+      }).join('') +
+      '<tr class="total"><td>Total</td><td class="num">' + fmt(r.hc_total - r.hc_desplaz, 2) + '</td><td class="num">' + fmt(r.hc_desplaz, 2) + '</td><td class="num">' + fmt(r.hc_total, 2) + '</td></tr>' +
+      '</tbody></table></div>' +
+      '<div class="sub"><div class="sub-cab"><h4>Perfil del paciente</h4></div><dl class="perfil">' +
+      '<dt>Riesgo GesEPOC</dt><dd>' + esc(p.riesgo_gesepoc || '—') + '</dd>' +
+      '<dt>Fenotipo</dt><dd>' + esc(p.fenotipo_gesepoc || (p.riesgo_gesepoc === 'Bajo' ? 'No procede (riesgo bajo)' : '—')) + '</dd>' +
+      '<dt>Perfil agudizador</dt><dd>' + (agud ? 'Agudizador' : HC.vacio(p.n_exac_moderadas) ? '—' : 'No agudizador') + '</dd>' +
+      '<dt>Perfil de inhalador</dt><dd>' + esc(r.perfil_inhalador) + '</dd>' +
+      '<dt>Distancia al centro de salud</dt><dd>' + esc(r.tramo_distancia_ap || '—') + '</dd>' +
+      '</dl></div>';
+  }
+
+  function camposHCEFaltan(p) {
+    return HC.CAMPOS_HCE.filter(function (k) { return HC.vacio(p[k]); }).map(function (k) {
+      var d = defHCE(k); return d ? d.l : k;
+    });
   }
 
   function campoNum(k, etiqueta, tipo, o) {
@@ -483,7 +650,7 @@
   function bloqueViaje(pref, titulo, preguntas) {
     var p = estado.actual;
     var n = Math.min(3, HC.num(p[pref + '_n_acomp']));
-    var html = '<h4 style="margin-top:16px">' + titulo + '</h4>' +
+    var html = '<h5>' + titulo + '</h5>' +
       '<div class="guion">' + preguntas[0] + '</div>' +
       '<div class="rejilla">' +
       campoSelect(pref + '_transp', 'Transporte del paciente', HC.TRANSPORTES, true) +
@@ -502,7 +669,7 @@
     var p = estado.actual;
     var dx = document.getElementById('bloque-dx');
     if (HC.si(p.diagnosticado_anio)) {
-      dx.innerHTML = '<h4>Bloque A · Diagnóstico (diagnosticado en ' + ANIO + ')</h4>' +
+      dx.innerHTML = '<h5>Bloque A · Diagnóstico (diagnosticado en ' + ANIO + ')</h5>' +
         '<div class="guion">«Cuando le diagnosticaron la EPOC, ¿tuvieron que repetirle la espirometría?»</div>' +
         '<div class="rejilla">' + campoSiNo('dx_espiro_repetida', '¿Se repitió la espirometría?') +
         '</div><div class="guion">«¿Cuántas veces tuvo que acudir únicamente para hacerse la espirometría?»</div><div class="rejilla">' +
@@ -522,7 +689,7 @@
         '«¿Cómo acude al hospital a las consultas de Neumología? ¿Cuántos kilómetros son, ida y vuelta?»',
         '«¿Suele acompañarle alguien que se desplace por su cuenta?»']);
     } else {
-      ne.innerHTML = '<div class="omitido" style="margin-top:12px"><strong>Bloque C · Neumología:</strong> no procede (no tuvo consultas de Neumología en ' + ANIO + ').</div>';
+      ne.innerHTML = '<div class="omitido"><strong>Bloque C · Neumología:</strong> no procede (no tuvo consultas de Neumología en ' + ANIO + ').</div>';
     }
     pintarRiesgo();
   }
@@ -598,15 +765,17 @@
     var p = limpiar(estado.actual), r = resultado(p), av = HC.revisar(p);
     var panel = document.getElementById('panel-resultado');
     if (!panel) return;
-    var comp = r ? [['Diagnóstico', r.hc_dx], ['Tratamiento (inhaladores)', r.hc_trat], ['Seguimiento', r.hc_seg], ['Hospitalización', r.hc_hosp]] : [];
+    var comp = r ? [['Diagnóstico', r.hc_dx], ['Tratamiento', r.hc_trat], ['Seguimiento', r.hc_seg], ['Ingresos', r.hc_hosp]] : [];
     var invalidos = Object.keys(estado.actual).filter(function (k) { return k.indexOf('_inv_') === 0 && estado.actual[k]; });
+    var chip = document.getElementById('chip-estado');
+    if (chip) chip.innerHTML = '<span class="chip ' + esc(String(estado.actual.estado).replace(' ', '-')) + '">' + esc(estado.actual.estado) + '</span>';
     panel.innerHTML =
-      '<div class="total"><div class="v">' + (r ? fmt(r.hc_total) : '—') + '</div><div class="u">kg CO₂-eq en ' + ANIO + '</div></div>' +
+      '<div class="total"><div class="e">Huella de carbono</div><div class="v">' + (r ? fmt(r.hc_total) : '—') + '</div><div class="u">kg CO₂-eq en ' + ANIO + '</div></div>' +
       (r ? '<table>' + comp.map(function (c) {
         var pct = r.hc_total > 0 ? c[1] / r.hc_total : 0;
-        return '<tr><td>' + c[0] + '<div class="barra-comp" style="width:' + Math.round(pct * 100) + '%"></div></td><td class="num">' + fmt(c[1]) + '</td><td class="num nota">' + Math.round(pct * 100) + ' %</td></tr>';
+        return '<tr><td>' + c[0] + '<div class="barra-comp"><div style="width:' + Math.round(pct * 100) + '%"></div></div></td><td class="num">' + fmt(c[1]) + '</td><td class="num nota">' + Math.round(pct * 100) + ' %</td></tr>';
       }).join('') + '<tr><td class="nota">de ello, desplazamientos</td><td class="num nota">' + fmt(r.hc_desplaz) + '</td><td></td></tr></table>'
-        : '<p class="nota">La huella se calcula cuando están todos los datos de historia clínica.</p>') +
+        : '<p class="nota">La huella se calcula cuando están todos los datos de historia clínica. Vea el resultado provisional en «Resultados».</p>') +
       '<ul class="avisos">' +
       (invalidos.length ? '<li>Hay ' + invalidos.length + ' valor(es) no válido(s) (en rojo).</li>' : '') +
       (av.length ? av.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') : '<li class="bien">Datos completos y coherentes</li>') +
@@ -619,6 +788,8 @@
     var bc = document.getElementById('btn-completar');
     if (bc) bc.onclick = function () { guardar(true); };
     pintarSugerenciaRiesgo();
+    pintarFases();
+    pintarResultadosFase(p);
   }
 
   /** Borra los datos de bloques que no proceden, para no guardar información incoherente. */
@@ -778,8 +949,9 @@
     document.getElementById('vista').innerHTML = '<div class="ayuda-doc">' +
       '<div class="tarjeta"><h3>Cómo se trabaja con cada paciente</h3><ol>' +
       '<li>El médico investigador entrega el listado de pacientes con consentimiento firmado y su código de estudio.</li>' +
-      '<li>Abra la ficha del código y rellene el bloque azul con la historia clínica (IANUS) <strong>antes de llamar</strong>.</li>' +
-      '<li>Llame y siga el guion del bloque verde. Si no contesta, pulse «Registrar intento hoy». Tras 3 intentos sin respuesta, estado «No localizable».</li>' +
+      '<li>Abra la ficha del código. Está dividida en fases (Información general, Diagnóstico, Tratamiento, Seguimiento, Ingresos y Resultados); cada pestaña muestra cuántos datos lleva y los kg de esa fase.</li>' +
+      '<li>Rellene los datos marcados como <strong>Historia clínica · IANUS</strong> <strong>antes de llamar</strong>.</li>' +
+      '<li>Llame y siga el guion: la presentación está en «Información general» y las preguntas marcadas como <strong>Encuesta telefónica</strong>, en Diagnóstico y Seguimiento. Si no contesta, pulse «Registrar intento hoy». Tras 3 intentos sin respuesta, estado «No localizable».</li>' +
       '<li>Al terminar la llamada, pulse «Guardar como Completada». Revise los avisos del panel derecho.</li></ol></div>' +
       '<div class="tarjeta"><h3>Reglas de registro</h3><ul>' +
       '<li>Nunca escriba nombre, NHC, DNI, teléfono ni dirección, tampoco en Observaciones.</li>' +

@@ -21,6 +21,10 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(channel="msedge", headless=True)
     ctx = b.new_context(viewport={"width": 1360, "height": 900}, accept_downloads=True)
     page = ctx.new_page()
+    # Siempre en modo demostración: se sirve config.js con SUPABASE_URL vacío (nunca toca la base de datos real)
+    import re
+    cfg_demo = re.sub(r"SUPABASE_URL:\s*'[^']*'", "SUPABASE_URL: ''", open(os.path.join(APP, "js", "config.js"), encoding="utf-8").read())
+    page.route("**/js/config.js", lambda route: route.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=cfg_demo))
     errores = []
     page.on("pageerror", lambda e: errores.append(str(e)))
     page.on("dialog", lambda d: d.accept())
@@ -118,14 +122,19 @@ with sync_playwright() as pw:
     page.wait_for_selector("#formulario")
     comprobar("Propone el siguiente código libre (CS01-002)", prop == "CS01-002", prop)
     comprobar("Abre la ficha del paciente nuevo", "CS01-002" in page.locator(".cabecera-ficha").inner_text())
-    comprobar("Bloque A oculto si no hay diagnóstico 2026", "no procede" in page.locator("#bloque-dx").inner_text())
-    comprobar("Bloque C oculto sin Neumología", "no procede" in page.locator("#bloque-neumo").inner_text())
-    for k, v in {"edad": "70", "edad_diagnostico": "69", "n_pmdi": "12", "n_dpi": "0", "n_smi": "2",
-                 "n_cons_ap": "3", "n_cons_neumo": "2", "n_espiro_control": "0", "n_exac_moderadas": "0", "n_ingresos": "0", "dias_ingreso": "0"}.items():
-        page.fill(f"#c-{k}", v); page.locator(f"#c-{k}").blur()
+    comprobar("Bloque A oculto si no hay diagnóstico 2026", "no procede" in page.locator("#bloque-dx").text_content())
+    comprobar("Bloque C oculto sin Neumología", "no procede" in page.locator("#bloque-neumo").text_content())
+    comprobar("Ficha dividida en 6 fases", page.locator("nav.fases button[data-fase]").count() == 6)
+    comprobar("Abre en «Información general»", page.locator("section.fase.activa").get_attribute("data-panel") == "general")
+    comprobar("Solo una fase visible", page.locator("section.fase:visible").count() == 1)
+
+    def rellenar(d):
+        for k, v in d.items():
+            page.fill(f"#c-{k}", v); page.locator(f"#c-{k}").blur()
+
+    # Fase 1 · Información general
+    rellenar({"edad": "70", "edad_diagnostico": "69", "n_exac_moderadas": "0"})
     page.click("button[data-sino='diagnosticado_anio'][data-valor='true']")
-    page.click("button[data-sino='hemograma'][data-valor='false']")
-    page.click("button[data-sino='espiro_diag'][data-valor='true']")
     # Caracterización GesEPOC
     page.fill("#c-charlson", "2"); page.locator("#c-charlson").blur()
     page.select_option("#c-mmrc", "2")
@@ -138,12 +147,25 @@ with sync_playwright() as pw:
     page.select_option("#c-mmrc", "1")
     page.select_option("#c-riesgo_gesepoc", "Bajo")
     comprobar("Fenotipo se oculta al pasar a riesgo bajo", page.locator("#c-fenotipo_gesepoc").count() == 0)
+    comprobar("Fase general completa", "completa" in (page.locator("button[data-fase='general']").get_attribute("class") or ""))
+
+    # Fase 2 · Diagnóstico (con el botón «Siguiente»)
+    page.click("section.fase.activa .nav-fase button[data-ir='dx']")
+    comprobar("«Siguiente» lleva a Diagnóstico", page.locator("section.fase.activa").get_attribute("data-panel") == "dx")
+    page.click("button[data-sino='espiro_diag'][data-valor='true']")
     comprobar("Bloque A aparece al marcar diagnóstico 2026", page.locator("#c-dx_transp").count() == 1)
-    comprobar("Bloque C aparece con consultas de Neumología", page.locator("#c-neumo_transp").count() == 1)
     page.click("button[data-sino='dx_espiro_repetida'][data-valor='false']")
     page.fill("#c-dx_visitas_solo_espiro", "0"); page.locator("#c-dx_visitas_solo_espiro").blur()
     page.select_option("#c-dx_transp", "Coche particular"); page.fill("#c-dx_km", "8,5"); page.locator("#c-dx_km").blur()
     page.select_option("#c-dx_n_acomp", "0")
+    # Fase 3 · Tratamiento (desde la barra de fases)
+    page.click("nav.fases button[data-fase='trat']")
+    rellenar({"n_pmdi": "12", "n_dpi": "0", "n_smi": "2"})
+    # Fase 4 · Seguimiento
+    page.click("nav.fases button[data-fase='seg']")
+    rellenar({"n_cons_ap": "3", "n_cons_neumo": "2", "n_espiro_control": "0"})
+    page.click("button[data-sino='hemograma'][data-valor='false']")
+    comprobar("Bloque C aparece con consultas de Neumología", page.locator("#c-neumo_transp").count() == 1)
     page.select_option("#c-ap_transp", "A pie"); page.fill("#c-ap_km", "1"); page.locator("#c-ap_km").blur()
     page.select_option("#c-ap_n_acomp", "0")
     page.select_option("#c-neumo_transp", "Taxi/VTC"); page.fill("#c-neumo_km", "20"); page.locator("#c-neumo_km").blur()
@@ -153,6 +175,9 @@ with sync_playwright() as pw:
     panel = page.locator("#panel-resultado").inner_text()
     comprobar("Aviso por acompañante 2 sin datos", "acompañante 2" in panel, panel.replace("\n", " | "))
     page.select_option("#c-neumo_ac2_transp", "Moto/ciclomotor"); page.fill("#c-neumo_ac2_km", "20"); page.locator("#c-neumo_ac2_km").blur()
+    # Fase 5 · Ingresos
+    page.click("nav.fases button[data-fase='hosp']")
+    rellenar({"n_ingresos": "0", "dias_ingreso": "0"})
 
     # Esperado
     edx = 8.5*.144; eap = 0; en = 20*.144 + 40*.033 + 20*.12
@@ -161,6 +186,13 @@ with sync_playwright() as pw:
     esperado_txt = f"{esperado:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
     comprobar(f"Total en pantalla {esperado_txt}", esperado_txt in panel, panel.split("\n")[0])
     comprobar("Panel sin avisos", "Datos completos y coherentes" in panel, panel.replace("\n", " | "))
+    comprobar("Las 6 fases marcadas como completas", page.locator("nav.fases button.completa").count() == 6,
+              page.locator("nav.fases").inner_text().replace(chr(10), " "))
+    page.click("nav.fases button[data-fase='res']")
+    res_txt = page.locator("#res-contenido").inner_text()
+    comprobar("Resultados: total y gráfico por fase", esperado_txt in res_txt and page.locator(".g-fila").count() == 4, res_txt[:120])
+    page.screenshot(path=os.path.join(OUT, "2b_resultados.png"), full_page=True)
+    page.click("nav.fases button[data-fase='general']")
 
     # Valor inválido
     page.fill("#c-edad", "12"); page.locator("#c-edad").blur()
@@ -186,6 +218,7 @@ with sync_playwright() as pw:
     comprobar("Caracterización guardada (Charlson 2, mMRC 1, FEV1 62,5, Bajo, sin fenotipo)",
               guardado["charlson"] == 2 and guardado["mmrc"] == 1 and guardado["fev1_postbd"] == 62.5
               and guardado["riesgo_gesepoc"] == "Bajo" and guardado.get("fenotipo_gesepoc") is None, str({k: guardado.get(k) for k in ["charlson","mmrc","fev1_postbd","riesgo_gesepoc","fenotipo_gesepoc"]}))
+    page.click("nav.fases button[data-fase='general']")
     page.click("button[data-sino='diagnosticado_anio'][data-valor='false']")
     page.click("#btn-guardar"); page.wait_for_timeout(400)
     guardado = page.evaluate("() => JSON.parse(localStorage.getItem('hc_epoc_demo_pacientes')).find(p => p.id_paciente==='CS01-002')")
