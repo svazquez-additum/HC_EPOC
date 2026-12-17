@@ -381,14 +381,14 @@
   var CAMPOS_HCE = [
     { k: 'edad', t: 'int', l: 'Edad (años)', min: 18, max: 110, a: 'Años cumplidos en la fecha de inclusión' },
     { k: 'edad_diagnostico', t: 'int', l: 'Edad al diagnóstico de EPOC', min: 18, max: 110 },
-    { k: 'diagnosticado_anio', t: 'sino', l: '¿Diagnosticado de EPOC en ' + ANIO + '?', a: 'Si es «Sí», se pregunta el bloque A de la encuesta' },
+    { k: 'diagnosticado_anio', t: 'sino', l: '¿Diagnosticado de EPOC en ' + ANIO + '?', a: 'Si es «Sí», se completa la fase Diagnóstico' },
     { k: 'hemograma', t: 'sino', l: 'Hemograma / analítica en ' + ANIO },
     { k: 'espiro_diag', t: 'sino', l: 'Espirometría diagnóstica realizada' },
     { k: 'n_pmdi', t: 'int', l: 'Envases pMDI dispensados', a: 'Presurizados (cartucho con propelente)' },
     { k: 'n_dpi', t: 'int', l: 'Envases DPI dispensados', a: 'Polvo seco' },
     { k: 'n_smi', t: 'int', l: 'Envases SMI dispensados', a: 'Niebla fina (Respimat)' },
     { k: 'n_cons_ap', t: 'int', l: 'Consultas AP por EPOC', a: 'Médico y enfermería' },
-    { k: 'n_cons_neumo', t: 'int', l: 'Consultas de Neumología', a: 'Si es mayor que 0, se pregunta el bloque C' },
+    { k: 'n_cons_neumo', t: 'int', l: 'Consultas de Neumología', a: 'Si es mayor que 0, se registra el desplazamiento a Neumología' },
     { k: 'n_espiro_control', t: 'int', l: 'Espirometrías de control' },
     { k: 'n_exac_moderadas', t: 'int', l: 'Agudizaciones moderadas (sin ingreso)', a: 'Solo se registra: no suma a la huella (sus consultas ya están en AP/Neumología)' },
     { k: 'n_ingresos', t: 'int', l: 'Nº ingresos por EPOC', a: 'Agudizaciones graves (con ingreso)' },
@@ -410,11 +410,8 @@
     var c = defHCE(k);
     return c.t === 'sino' ? campoSiNo(c.k, c.l, c.a) : campoNum(c.k, c.l, 'int', c);
   }
-  function fuente(tipo) {
-    return '<span class="fuente ' + tipo + '">' + { hce: 'Historia clínica · IANUS', enc: 'Encuesta telefónica', ctl: 'Gestión de la llamada' }[tipo] + '</span>';
-  }
-  function sub(tipo, titulo, cuerpo, explica) {
-    return '<div class="sub ' + tipo + '"><div class="sub-cab">' + fuente(tipo) + '<h4>' + titulo + '</h4></div>' +
+  function sub(_tipo, titulo, cuerpo, explica) {
+    return '<div class="sub"><div class="sub-cab"><h4>' + titulo + '</h4></div>' +
       (explica ? '<p class="explica">' + explica + '</p>' : '') + cuerpo + '</div>';
   }
 
@@ -496,7 +493,7 @@
           'Solo pacientes con consentimiento informado firmado. Máximo 3 intentos de llamada en días y franjas distintos.') +
         sub('hce', 'Datos del paciente',
           '<div class="rejilla">' + ['edad', 'edad_diagnostico', 'diagnosticado_anio'].map(campoHCE).join('') + '</div>',
-          'Rellenar <strong>antes de llamar</strong>. Si un dato no consta, déjelo en blanco; ponga 0 solo si la actividad no se produjo.') +
+          'Si un dato no consta, déjelo en blanco; ponga 0 solo si la actividad no se produjo.') +
         sub('hce', 'Caracterización clínica (GesEPOC)',
           '<div class="rejilla">' +
           campoHCE('n_exac_moderadas') +
@@ -505,16 +502,11 @@
           campoNum('fev1_postbd', 'FEV₁ post-BD (% del teórico)', 'dec', { min: 0, max: 150, a: 'Espirometría más reciente' }) +
           '<div id="w-riesgo-fenotipo" style="display:contents"></div>' +
           '</div><div id="sugerencia-riesgo" class="sugerencia"></div>',
-          'Último valor registrado en la historia clínica. No interviene en la huella: sirve para describir a los pacientes y comparar subgrupos.') +
-        sub('enc', 'Inicio de la llamada',
-          '<div class="guion">«Buenos días. Le llamo del Servicio de Neumología del Hospital Álvaro Cunqueiro, en colaboración con su centro de salud de ' +
-          esc(nombreCentro(p.centro).replace('CS ', '')) + ' y de parte del Dr./Dra. [nombre]. Usted aceptó participar en un estudio sobre la EPOC. Son unas pocas preguntas sobre cómo se desplaza a las consultas. ¿Le viene bien ahora?»</div>' +
-          '<p class="explica">Kilómetros siempre de <strong>ida y vuelta</strong>. Si el paciente no conoce la distancia, pregunte el lugar de origen y calcúlela después con un mapa (no registre el lugar). ' +
-          'Acompañantes: solo los que viajan <strong>por su cuenta</strong>; quien va en el mismo coche no se anota.</p>')) +
+          'Último valor registrado en la historia clínica. No interviene en la huella: sirve para describir a los pacientes y comparar subgrupos.')) +
 
       seccionFase('dx',
         sub('hce', 'Pruebas diagnósticas', '<div class="rejilla">' + campoHCE('espiro_diag') + '</div>') +
-        sub('enc', 'Desplazamientos al diagnóstico', '<div id="bloque-dx"></div>')) +
+        sub('enc', 'Diagnóstico en ' + ANIO + '', '<div id="bloque-dx"></div>', 'Kilómetros siempre de <strong>ida y vuelta</strong>. Acompañantes: solo los que viajan <strong>por su cuenta</strong>; quien va en el mismo coche no se anota.')) +
 
       seccionFase('trat',
         sub('hce', 'Inhaladores dispensados', '<div class="rejilla">' + ['n_pmdi', 'n_dpi', 'n_smi'].map(campoHCE).join('') + '</div>',
@@ -524,8 +516,7 @@
       seccionFase('seg',
         sub('hce', 'Actividad asistencial', '<div class="rejilla">' + ['n_cons_ap', 'n_cons_neumo', 'n_espiro_control', 'hemograma'].map(campoHCE).join('') + '</div>',
           'Consultas de médico y enfermería relacionadas con la EPOC.') +
-        sub('enc', 'Desplazamientos a las consultas', '<div id="bloque-ap"></div><div id="bloque-neumo"></div>' +
-          '<div class="guion">«Eso es todo. Muchas gracias por su colaboración.»</div>')) +
+        sub('enc', 'Desplazamientos a las consultas', '<div id="bloque-ap"></div><div id="bloque-neumo"></div>', 'Kilómetros siempre de <strong>ida y vuelta</strong>. Acompañantes: solo los que viajan <strong>por su cuenta</strong>; quien va en el mismo coche no se anota.')) +
 
       seccionFase('hosp',
         sub('hce', 'Hospitalización', '<div class="rejilla">' + ['n_ingresos', 'dias_ingreso'].map(campoHCE).join('') + '</div>',
@@ -646,16 +637,13 @@
       b(true, 'Sí') + b(false, 'No') + b(null, 'Sin dato') + '</div>' + (ayuda ? '<div class="ayuda">' + ayuda + '</div>' : '') + '</div>';
   }
 
-  // Bloque de desplazamiento reutilizable (A, B y C de la encuesta)
-  function bloqueViaje(pref, titulo, preguntas) {
+  // Bloque de desplazamiento reutilizable (diagnóstico, centro de salud y Neumología)
+  function bloqueViaje(pref, titulo) {
     var p = estado.actual;
     var n = Math.min(3, HC.num(p[pref + '_n_acomp']));
-    var html = '<h5>' + titulo + '</h5>' +
-      '<div class="guion">' + preguntas[0] + '</div>' +
-      '<div class="rejilla">' +
+    var html = '<h5>' + titulo + '</h5><div class="rejilla">' +
       campoSelect(pref + '_transp', 'Transporte del paciente', HC.TRANSPORTES, true) +
       campoNum(pref + '_km', 'Km paciente (ida + vuelta)', 'dec') +
-      '</div><div class="guion">' + preguntas[1] + '</div><div class="rejilla">' +
       campoSelect(pref + '_n_acomp', 'Nº acompañantes por su cuenta', ['0', '1', '2', '3'], true) + '</div>';
     for (var i = 1; i <= n; i++) {
       html += '<div class="acomp"><div class="rejilla"><div class="titulo-ac">Acompañante ' + i + '</div>' +
@@ -669,27 +657,18 @@
     var p = estado.actual;
     var dx = document.getElementById('bloque-dx');
     if (HC.si(p.diagnosticado_anio)) {
-      dx.innerHTML = '<h5>Bloque A · Diagnóstico (diagnosticado en ' + ANIO + ')</h5>' +
-        '<div class="guion">«Cuando le diagnosticaron la EPOC, ¿tuvieron que repetirle la espirometría?»</div>' +
-        '<div class="rejilla">' + campoSiNo('dx_espiro_repetida', '¿Se repitió la espirometría?') +
-        '</div><div class="guion">«¿Cuántas veces tuvo que acudir únicamente para hacerse la espirometría?»</div><div class="rejilla">' +
+      dx.innerHTML = '<div class="rejilla">' + campoSiNo('dx_espiro_repetida', '¿Se repitió la espirometría?') +
         campoNum('dx_visitas_solo_espiro', 'Visitas solo para espirometría', 'int') + '</div>' +
-        bloqueViaje('dx', 'Desplazamiento al diagnóstico', [
-          '«¿Cómo se desplazó a esas consultas y pruebas? ¿Cuántos kilómetros son, contando ida y vuelta?»',
-          '«¿Le acompañó alguien que se desplazara por su cuenta, en otro vehículo o transporte?»']);
+        bloqueViaje('dx', 'Desplazamiento al diagnóstico');
     } else {
-      dx.innerHTML = '<div class="omitido"><strong>Bloque A · Diagnóstico:</strong> no procede (solo si el diagnóstico fue en ' + ANIO + '). La huella de diagnóstico es 0.</div>';
+      dx.innerHTML = '<div class="omitido">No procede: solo si el diagnóstico fue en ' + ANIO + '. La huella de diagnóstico es 0.</div>';
     }
-    document.getElementById('bloque-ap').innerHTML = bloqueViaje('ap', 'Bloque B · Consultas en el centro de salud', [
-      '«Habitualmente, ¿cómo acude al centro de salud a las consultas de la EPOC? ¿Cuántos kilómetros son, ida y vuelta?»',
-      '«¿Suele acompañarle alguien que se desplace por su cuenta?»']);
+    document.getElementById('bloque-ap').innerHTML = bloqueViaje('ap', 'Consultas en el centro de salud');
     var ne = document.getElementById('bloque-neumo');
     if (HC.num(p.n_cons_neumo) > 0) {
-      ne.innerHTML = bloqueViaje('neumo', 'Bloque C · Consultas de Neumología', [
-        '«¿Cómo acude al hospital a las consultas de Neumología? ¿Cuántos kilómetros son, ida y vuelta?»',
-        '«¿Suele acompañarle alguien que se desplace por su cuenta?»']);
+      ne.innerHTML = bloqueViaje('neumo', 'Consultas de Neumología');
     } else {
-      ne.innerHTML = '<div class="omitido"><strong>Bloque C · Neumología:</strong> no procede (no tuvo consultas de Neumología en ' + ANIO + ').</div>';
+      ne.innerHTML = '<h5>Consultas de Neumología</h5><div class="omitido">No procede: no tuvo consultas de Neumología en ' + ANIO + '.</div>';
     }
     pintarRiesgo();
   }
@@ -950,8 +929,7 @@
       '<div class="tarjeta"><h3>Cómo se trabaja con cada paciente</h3><ol>' +
       '<li>El médico investigador entrega el listado de pacientes con consentimiento firmado y su código de estudio.</li>' +
       '<li>Abra la ficha del código. Está dividida en fases (Información general, Diagnóstico, Tratamiento, Seguimiento, Ingresos y Resultados); cada pestaña muestra cuántos datos lleva y los kg de esa fase.</li>' +
-      '<li>Rellene los datos marcados como <strong>Historia clínica · IANUS</strong> <strong>antes de llamar</strong>.</li>' +
-      '<li>Llame y siga el guion: la presentación está en «Información general» y las preguntas marcadas como <strong>Encuesta telefónica</strong>, en Diagnóstico y Seguimiento. Si no contesta, pulse «Registrar intento hoy». Tras 3 intentos sin respuesta, estado «No localizable».</li>' +
+      '<li>Rellene los datos de cada fase siguiendo el protocolo del estudio. Si no contesta, pulse «Registrar intento hoy». Tras 3 intentos sin respuesta, estado «No localizable».</li>' +
       '<li>Al terminar la llamada, pulse «Guardar como Completada». Revise los avisos del panel derecho.</li></ol></div>' +
       '<div class="tarjeta"><h3>Reglas de registro</h3><ul>' +
       '<li>Nunca escriba nombre, NHC, DNI, teléfono ni dirección, tampoco en Observaciones.</li>' +
