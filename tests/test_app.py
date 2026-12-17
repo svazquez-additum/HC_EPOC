@@ -288,11 +288,11 @@ with sync_playwright() as pw:
     prop = nuevo(centro="CS02"); page.wait_for_selector("#formulario")
     comprobar("Neumología crea el primer paciente de CS02 (CS02-001)", prop == "CS02-001" and "CS02-001" in page.locator(".cabecera-ficha").inner_text(), prop)
     comprobar("Sin guion de llamada en la ficha", page.locator(".guion").count() == 0)
-    page.click("#btn-intento"); page.click("#btn-guardar"); page.wait_for_timeout(300)
+    page.fill("#c-edad", "75"); page.locator("#c-edad").blur(); page.click("#btn-guardar"); page.wait_for_timeout(300)
     comprobar("Neumología guarda CS02-001", "Guardado CS02-001" in page.locator("#toast").inner_text(), page.locator("#toast").inner_text())
     page.click("#btn-volver"); page.wait_for_selector("#t-pacientes tr")
     page.click("tr[data-id='CS01-017']"); page.wait_for_selector("#formulario")
-    page.click("#btn-intento"); page.click("#btn-guardar"); page.wait_for_timeout(300)
+    page.fill("#c-edad", "75"); page.locator("#c-edad").blur(); page.click("#btn-guardar"); page.wait_for_timeout(300)
     comprobar("Neumología guarda CS01-017", "Guardado CS01-017" in page.locator("#toast").inner_text(), page.locator("#toast").inner_text())
     page.click("#btn-volver"); page.wait_for_selector("#t-pacientes tr")
     comprobar("Neumología ve pacientes de ambos centros",

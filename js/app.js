@@ -252,7 +252,7 @@
       '<button class="btn sec peq" id="btn-csv" type="button">Exportar CSV</button>' +
       '</div>' +
       '<div class="tabla-scroll"><table class="datos"><thead><tr>' +
-      '<th>Código</th>' + (veAmbos() ? '<th>Centro</th>' : '') + '<th>Estado</th><th class="num">Intentos</th><th>Último intento</th>' +
+      '<th>Código</th>' + (veAmbos() ? '<th>Centro</th>' : '') + '<th>Estado</th>' +
       '<th class="num">HC total (kg CO₂-eq)</th><th>Revisión de datos</th><th>Última modificación</th>' +
       '</tr></thead><tbody id="t-pacientes"></tbody></table></div>' +
       '<p class="nota">Pulse en un paciente para abrir su ficha. ' + (veAmbos()
@@ -344,11 +344,9 @@
       return '<tr data-id="' + esc(p.id_paciente) + '"><td><strong>' + esc(p.id_paciente) + '</strong></td>' +
         (veAmbos() ? '<td>' + esc(p.centro) + '</td>' : '') +
         '<td><span class="chip ' + esc(p.estado.replace(' ', '-')) + '">' + esc(p.estado) + '</span></td>' +
-        '<td class="num">' + (p.n_intentos === null || p.n_intentos === undefined ? '—' : p.n_intentos) + '</td>' +
-        '<td>' + (p.fecha_ultimo_intento ? new Date(p.fecha_ultimo_intento).toLocaleDateString('es-ES') : '—') + '</td>' +
         '<td class="num">' + (r ? fmt(r.hc_total) : '—') + '</td><td>' + rev + '</td>' +
         '<td class="nota">' + fmtFecha(p.actualizado) + (p.actualizado_por ? ' · ' + esc(p.actualizado_por.split('@')[0]) : '') + '</td></tr>';
-    }).join('') || '<tr><td colspan="8" class="nota">' + (estado.pacientes.length
+    }).join('') || '<tr><td colspan="6" class="nota">' + (estado.pacientes.length
       ? 'No hay pacientes con esos filtros.'
       : 'Todavía no hay pacientes. Pulse «+ Nuevo paciente» para dar de alta el primero.') + '</td></tr>';
   }
@@ -397,7 +395,7 @@
 
   // Fases de la ficha (como la calculadora original). «r» = componente de la huella que calcula la fase.
   var FASES = [
-    { k: 'general', n: 'Información general', d: 'Control de la llamada, datos del paciente y caracterización clínica. Nada de esta fase suma a la huella.' },
+    { k: 'general', n: 'Información general', d: 'Estado del registro, datos del paciente y caracterización clínica. Nada de esta fase suma a la huella.' },
     { k: 'dx', n: 'Diagnóstico', r: 'hc_dx', d: 'Solo suma si el diagnóstico de EPOC fue en ' + ANIO + ': consulta, espirometrías y desplazamientos.' },
     { k: 'trat', n: 'Tratamiento', r: 'hc_trat', d: 'Envases de inhaladores dispensados en ' + ANIO + ', clasificados por dispositivo.' },
     { k: 'seg', n: 'Seguimiento', r: 'hc_seg', d: 'Consultas de AP y Neumología, espirometrías de control, analítica y desplazamientos.' },
@@ -480,17 +478,13 @@
       '<div class="ficha"><form id="formulario" autocomplete="off" novalidate>' +
 
       seccionFase('general',
-        sub('ctl', 'Control de la llamada',
+        sub('ctl', 'Estado del registro',
           '<div class="rejilla">' +
           campoSelect('estado', 'Estado', ['Pendiente', 'Completada', 'No localizable', 'Retirado'], false) +
-          campoNum('n_intentos', 'Nº intentos de llamada', 'int', { min: 0, max: 10 }) +
-          '<div class="campo"><label for="c-fecha_ultimo_intento">Fecha del último intento</label>' +
-          '<input id="c-fecha_ultimo_intento" type="date" data-campo="fecha_ultimo_intento" data-tipo="fecha" value="' + esc(p.fecha_ultimo_intento || '') + '"></div>' +
-          '<div class="campo"><label>&nbsp;</label><button class="btn sec" type="button" id="btn-intento">+ Registrar intento hoy</button></div>' +
           '</div>' +
           '<div class="campo" style="margin-top:12px"><label for="c-observaciones">Observaciones (sin nombre, NHC, DNI, teléfono ni dirección)</label>' +
           '<textarea id="c-observaciones" rows="2" maxlength="1000" data-campo="observaciones" data-tipo="texto">' + esc(p.observaciones || '') + '</textarea></div>',
-          'Solo pacientes con consentimiento informado firmado. Máximo 3 intentos de llamada en días y franjas distintos.') +
+          'Solo pacientes con consentimiento informado firmado.') +
         sub('hce', 'Datos del paciente',
           '<div class="rejilla">' + ['edad', 'edad_diagnostico', 'diagnosticado_anio'].map(campoHCE).join('') + '</div>',
           'Si un dato no consta, déjelo en blanco; ponga 0 solo si la actividad no se produjo.') +
@@ -528,16 +522,6 @@
       '<aside class="lateral"><div class="tarjeta resultado" id="panel-resultado"></div></aside></div>';
 
     document.getElementById('btn-volver').onclick = function () { irA('pacientes'); };
-    document.getElementById('btn-intento').onclick = function () {
-      var hoy = new Date().toISOString().slice(0, 10);
-      cambiar('n_intentos', HC.num(estado.actual.n_intentos) + 1);
-      cambiar('fecha_ultimo_intento', hoy);
-      document.getElementById('c-n_intentos').value = estado.actual.n_intentos;
-      document.getElementById('c-fecha_ultimo_intento').value = hoy;
-      if (estado.actual.n_intentos >= 3 && estado.actual.estado === 'Pendiente') {
-        toast('Tercer intento registrado. Si no contesta, marque el estado «No localizable».', '', 6000);
-      }
-    };
     document.getElementById('fases').onclick = function (e) {
       var b = e.target.closest('button[data-fase]');
       if (b) irFase(b.getAttribute('data-fase'));
@@ -791,7 +775,7 @@
     return c;
   }
 
-  var CAMPOS_EDITABLES = ['estado', 'n_intentos', 'fecha_ultimo_intento', 'observaciones']
+  var CAMPOS_EDITABLES = ['estado', 'observaciones']
     .concat(CAMPOS_HCE.map(function (c) { return c.k; }))
     .concat(['charlson', 'mmrc', 'fev1_postbd', 'riesgo_gesepoc', 'fenotipo_gesepoc'])
     .concat(['dx_espiro_repetida', 'dx_visitas_solo_espiro'])
@@ -929,8 +913,8 @@
       '<div class="tarjeta"><h3>Cómo se trabaja con cada paciente</h3><ol>' +
       '<li>El médico investigador entrega el listado de pacientes con consentimiento firmado y su código de estudio.</li>' +
       '<li>Abra la ficha del código. Está dividida en fases (Información general, Diagnóstico, Tratamiento, Seguimiento, Ingresos y Resultados); cada pestaña muestra cuántos datos lleva y los kg de esa fase.</li>' +
-      '<li>Rellene los datos de cada fase siguiendo el protocolo del estudio. Si no contesta, pulse «Registrar intento hoy». Tras 3 intentos sin respuesta, estado «No localizable».</li>' +
-      '<li>Al terminar la llamada, pulse «Guardar como Completada». Revise los avisos del panel derecho.</li></ol></div>' +
+      '<li>Rellene los datos de cada fase siguiendo el protocolo del estudio.</li>' +
+      '<li>Cuando tenga todos los datos, pulse «Guardar como Completada». Revise los avisos del panel derecho.</li></ol></div>' +
       '<div class="tarjeta"><h3>Reglas de registro</h3><ul>' +
       '<li>Nunca escriba nombre, NHC, DNI, teléfono ni dirección, tampoco en Observaciones.</li>' +
       '<li>Todo se refiere al año ' + ANIO + ' (1 de enero a 31 de diciembre).</li>' +
@@ -967,8 +951,7 @@
 
   // ------------------------------------------------------------ exportación CSV
   var COLUMNAS_CSV = [
-    ['id_paciente', 'ID_Paciente'], ['centro', 'Centro_Salud_Codificado'], ['estado', 'Estado'], ['n_intentos', 'Numero_Intentos'],
-    ['fecha_ultimo_intento', 'Fecha_Ultimo_Intento'],
+    ['id_paciente', 'ID_Paciente'], ['centro', 'Centro_Salud_Codificado'], ['estado', 'Estado'],
     ['edad', 'Edad'], ['edad_diagnostico', 'Edad_Diagnostico_EPOC'], ['diagnosticado_anio', 'Diagnosticado_' + ANIO],
     ['hemograma', 'Realizacion_Hemograma'], ['espiro_diag', 'Espirometria_Realizada'],
     ['n_pmdi', 'Numero_pMDI'], ['n_dpi', 'Numero_DPI'], ['n_smi', 'Numero_SMI'],

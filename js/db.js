@@ -132,7 +132,7 @@
     // Solo un paciente de ejemplo (fila 5 del Excel); el resto se dan de alta desde la aplicación
     var filas = [{ id_paciente: 'CS01-001', centro: 'CS01', estado: 'Pendiente', actualizado: new Date(0).toISOString() }];
     Object.assign(filas[0], {
-      estado: 'Completada', n_intentos: 1, edad: 72, edad_diagnostico: 64, diagnosticado_anio: false,
+      estado: 'Completada', edad: 72, edad_diagnostico: 64, diagnosticado_anio: false,
       hemograma: true, espiro_diag: false, n_pmdi: 6, n_dpi: 12, n_smi: 0, n_cons_ap: 4, n_cons_neumo: 1,
       n_espiro_control: 1, n_ingresos: 1, dias_ingreso: 6,
       n_exac_moderadas: 1, charlson: 3, mmrc: 2, fev1_postbd: 45, riesgo_gesepoc: 'Alto', fenotipo_gesepoc: 'Agudizador no eosinofílico',

@@ -14,18 +14,17 @@ La ficha del paciente está dividida en **fases**, como pestañas en la parte de
 
 | Fase | Qué se registra |
 |---|---|
-| 1. Información general | Control de la llamada (estado, intentos, observaciones), edad, edad al diagnóstico, si se diagnosticó en 2026 y la **caracterización clínica**: agudizaciones moderadas (sin ingreso; solo se registran, no suman a la huella), índice de Charlson, disnea mMRC, FEV₁ post-BD y riesgo GesEPOC. Si el riesgo es **alto**, aparece además el **fenotipo** (no agudizador, agudizador no eosinofílico o agudizador eosinofílico); debajo se indica si el paciente cumple algún criterio de alto riesgo. Nada de esta fase suma a la huella. |
-| 2. Diagnóstico | Espirometría diagnóstica y, solo si se diagnosticó en 2026, las preguntas de la encuesta sobre el diagnóstico y sus desplazamientos. |
+| 1. Información general | Estado del registro y observaciones, edad, edad al diagnóstico, si se diagnosticó en 2026 y la **caracterización clínica**: agudizaciones moderadas (sin ingreso; solo se registran, no suman a la huella), índice de Charlson, disnea mMRC, FEV₁ post-BD y riesgo GesEPOC. Si el riesgo es **alto**, aparece además el **fenotipo** (no agudizador, agudizador no eosinofílico o agudizador eosinofílico); debajo se indica si el paciente cumple algún criterio de alto riesgo. Nada de esta fase suma a la huella. |
+| 2. Diagnóstico | Espirometría diagnóstica y, solo si se diagnosticó en 2026, las espirometrías y los desplazamientos del diagnóstico. |
 | 3. Tratamiento | Envases de inhaladores dispensados en 2026, según el tipo de dispositivo (pMDI, DPI o SMI). |
-| 4. Seguimiento | Consultas de AP y Neumología (médico y enfermería relacionadas con la EPOC), espirometrías de control y analítica; después, las preguntas sobre cómo se desplaza a las consultas (Neumología solo si tuvo consultas allí). |
+| 4. Seguimiento | Consultas de AP y Neumología (médico y enfermería relacionadas con la EPOC), espirometrías de control y analítica; y los desplazamientos a las consultas (Neumología solo si tuvo consultas allí). |
 | 5. Ingresos | Nº de ingresos por EPOC (agudizaciones graves) y días totales de ingreso. |
 | 6. Resultados | Huella total, gráfico por fase, detalle de actividad y desplazamientos, y perfil del paciente. Si faltan datos, el resultado aparece como **provisional**. |
 
 1. **Abra la ficha.** Busque el código del paciente (p. ej. `CS01-017`) en el listado y ábralo. Si es un paciente nuevo, pulse **«+ Nuevo paciente»**, elija el centro y escriba el código que le dio el médico (la aplicación propone el siguiente libre). No hay número máximo de pacientes. Rellene los datos de cada fase del año 2026 según el protocolo del estudio.
-2. **Llame** al paciente siguiendo el protocolo. En las fases 2 y 4 aparecen solo los datos que corresponden a ese paciente.
-3. **Si no contesta**, pulse **«+ Registrar intento hoy»** (fase 1) y **Guardar**. Vuelva a llamar otro día y a otra hora. Tras 3 intentos sin respuesta, ponga el estado en **«No localizable»**.
-4. **Al terminar la llamada**, pulse **«Guardar como Completada»**.
-5. **Revise el panel de la derecha**, que se ve en todas las fases. Muestra la huella calculada y cualquier dato que falte o no cuadre. Si aparece un aviso en rojo, corríjalo o anótelo para consultarlo con el investigador del centro.
+2. En las fases 2 y 4 aparecen solo los datos que corresponden a ese paciente. Puede **Guardar** a medias y seguir más tarde.
+3. **Cuando tenga todos los datos**, pulse **«Guardar como Completada»**.
+4. **Revise el panel de la derecha**, que se ve en todas las fases. Muestra la huella calculada y cualquier dato que falte o no cuadre. Si aparece un aviso en rojo, corríjalo o anótelo para consultarlo con el investigador del centro.
 
 ## Reglas
 
