@@ -18,9 +18,9 @@ from (values
   -- Fase de prueba: solo Additum y los dos investigadores de Neumología.
   -- Sustituya los tres correos por los reales (igual que en Authentication > Users).
   -- correo                              nombre visible                     centro   rol
-  ('CORREO_SERGIO@EJEMPLO.es',          'Sergio Vázquez (Additum)',         'TODOS', 'admin'),
-  ('CORREO_FERNANDEZ_VILLAR@EJEMPLO.es','Dr. Alberto Fernández Villar',     'TODOS', 'admin'),
-  ('CORREO_REPRESAS@EJEMPLO.es',        'Dra. Cristina Represas',           'TODOS', 'investigador')
+  ('svazquez@additum.es',          'Sergio Vázquez (Additum)',         'TODOS', 'admin'),
+  ('Jose.Alberto.Fernandez.Villar@sergas.es','Dr. Alberto Fernández Villar',     'TODOS', 'investigador'),
+  ('Cristina.Represas.Represas@sergas.es',        'Dra. Cristina Represas',           'TODOS', 'investigador')
 
   -- Más adelante, para añadir más personas, ponga una coma al final de la línea
   -- anterior y añada líneas como estas (quitando los dos guiones del principio):
